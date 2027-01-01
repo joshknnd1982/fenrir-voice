@@ -8,7 +8,6 @@ import sys
 import time
 import tomllib
 
-import atspi
 import desk
 
 which, command, reader_command = sys.argv[1], sys.argv[2], sys.argv[3]
@@ -42,11 +41,6 @@ def hears(what, said, *words):
     return r.check(what, not missing, f"missing {missing} in {said!r}" if missing else "")
 
 
-def here():
-    node = atspi.last_focus()
-    return (atspi.name(node), atspi.role(node)) if node else ("", "")
-
-
 def tried(module, **wanted):
     """The last thing that this synthesizer was told to say."""
     desk.wait(lambda: speech.said(module), 5)
@@ -66,13 +60,8 @@ print("        at the start:", start_words)
 hears("the title, the list and the synthesizer in use", start_words, "Fenrir Voice", "Synthesizer", "writer")
 
 print("--- Tab goes through everything")
-names = [here()]
-for _ in range(10):
-    press("Tab", seconds=1)
-    names.append(here())
-print("       ", names)
-for name in ("Language", "Voice", "Speed", "Pitch", "Volume", "Test this voice", "Use this voice for Fenrir", "Close"):
-    r.check(f"Tab reaches {name}", True if any(name in n for n, _role in names) else name in " ".join(s for s in reader.all()), "")
+for name in ("Language", "Voice", "Speed", "Pitch", "Volume", "Test this voice", "Use this voice for Fenrir", "Close", "Its voice now"):
+    hears(f"Tab: {name}", press("Tab", seconds=1), name)
 
 print("--- the lists")
 hears("Alt+S: the synthesizers", press("alt+s"), "writer")

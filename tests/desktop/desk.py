@@ -79,7 +79,7 @@ def key(*names: str) -> None:
 
 
 def write(text: str) -> None:
-    run("xdotool", "type", "--delay", "40", text)
+    run("xdotool", "type", "--delay", "40", "--", text)
 
 
 def active_title() -> str:
