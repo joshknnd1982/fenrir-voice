@@ -89,7 +89,7 @@ class Window(Gtk.ApplicationWindow):
         self.voices = {}        # synthesizer: its voices, or the reason why there are none
         self.asked = 0          # number of the newest question for voices; answers to older ones are late
         self.timer = 0
-        self.busy = self.loading = False
+        self.busy = self.loading = self.came = False
         self.speech = None
         self.speech_lock = threading.Lock()
         self.now = fenrir.Choice()
@@ -144,7 +144,8 @@ class Window(Gtk.ApplicationWindow):
         GLib.timeout_add(1500, self.appear)
 
     def appear(self) -> bool:
-        if not self.get_visible():
+        if not self.came:       # only once: not again after it was closed
+            self.came = True
             self.present()
         return False
 
