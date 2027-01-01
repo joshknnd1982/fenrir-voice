@@ -289,8 +289,8 @@ class Window(Gtk.ApplicationWindow):
         rows = sorted({language_name(v.language): base(v.language) for v in voices}.items(), key=lambda row: row[0].casefold())
         values = [value for _words, value in rows]
         self.languages.fill(rows, next((v for v in (base(wanted), "en") if v in values), None))
-        if error:
-            self.tell(f"This synthesizer doesn't say which voices it has. {error}")
+        if not voices:
+            self.tell(f"This synthesizer doesn't say which voices it has. {error or ''}".strip())
         else:
             self.status.set_text("")
         self.language_chosen()
