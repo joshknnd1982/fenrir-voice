@@ -5,8 +5,9 @@ import os
 import sys
 
 sys.dont_write_bytecode = True
-# sudo and the password window start this with a PATH that lacks NixOS's folder of programs (systemctl)
-os.environ["PATH"] = "/run/current-system/sw/bin:/usr/bin:/bin"
+# No PATH of the person who starts this: what runs as root is found in these folders only. A package for a system that keeps
+# systemctl elsewhere puts its folder first (package.nix).
+os.environ["PATH"] = "/usr/bin:/bin"
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import fenrir  # noqa: E402
 

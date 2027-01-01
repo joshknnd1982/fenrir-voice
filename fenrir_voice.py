@@ -17,7 +17,7 @@ from gi.repository import Atk, Gdk, Gio, GLib, GObject, Gtk  # noqa: E402
 import fenrir  # noqa: E402
 from names import language_name, synthesizer_name  # noqa: E402
 
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 APP_ID = "io.github.joshknnd1982.FenrirVoice"
 HELPER = os.path.join(os.path.dirname(os.path.realpath(__file__)), "fenrir-voice-helper")
 SAMPLE = "This is how Fenrir will sound on the text consoles. One, two, three."
@@ -172,6 +172,14 @@ class Window(Gtk.ApplicationWindow):
         if not self.came:       # only once: not again after it was closed
             self.came = True
             self.present()
+            # What it is doing, once the screen reader has said the title
+            GLib.timeout_add(1500, self.still, self.status.get_text())
+        return False
+
+    def still(self, text: str) -> bool:
+        """Says what the window shows, when that is still so."""
+        if text and self.status.get_text() == text:
+            self.tell(text)
         return False
 
     # ----- what is said -----
@@ -281,7 +289,10 @@ class Window(Gtk.ApplicationWindow):
         rows = sorted({language_name(v.language): base(v.language) for v in voices}.items(), key=lambda row: row[0].casefold())
         values = [value for _words, value in rows]
         self.languages.fill(rows, next((v for v in (base(wanted), "en") if v in values), None))
-        self.status.set_text(f"This synthesizer doesn't say which voices it has. {error}" if error else "")
+        if error:
+            self.tell(f"This synthesizer doesn't say which voices it has. {error}")
+        else:
+            self.status.set_text("")
         self.language_chosen()
 
     def language_chosen(self) -> None:

@@ -42,8 +42,8 @@ On Sona, with an update from after January 1, 2027: Sona Manager, Get Software, 
 On Sona or NixOS, from this page's [releases](https://github.com/joshknnd1982/fenrir-voice/releases), on a 64-bit Intel or AMD computer: download the two files, and in a terminal, in the folder with both files, run these two commands:
 
 ```sh
-xz -dc fenrir-voice-1.0.0-x86_64-linux.nix-closure.xz | sudo nix-store --import
-nix profile add $(cat fenrir-voice-1.0.0-x86_64-linux.store-path.txt)
+xz -dc fenrir-voice-1.0.1-x86_64-linux.nix-closure.xz | sudo nix-store --import
+nix profile add $(cat fenrir-voice-1.0.1-x86_64-linux.store-path.txt)
 ```
 
 To remove it: `nix profile remove fenrir-voice`. Fenrir keeps the voice you chose.

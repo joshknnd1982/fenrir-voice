@@ -126,7 +126,8 @@ class Speech:
 
     VOICES = {"writer": ["male1 en-US none"], "klattara": ["Steve en-US none", "Brittany en-US none"],
               "rhvoice": ["Alan en-GB none", "Evgeniy en-US none", "Anna ru none", "Hana cs none"],
-              "espeak-ng": many_voices()}
+              "espeak-ng": many_voices(),
+              "zebra": []}      # one that doesn't say which voices it has
 
     def __init__(self, folder: str):
         self.runtime, config = os.path.join(folder, "run"), os.path.join(folder, "sdconf")

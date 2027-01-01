@@ -10,6 +10,7 @@
   gobject-introspection,
   wrapGAppsHook3,
   desktop-file-utils,
+  systemd,
   xvfb-run,
 }:
 
@@ -55,7 +56,8 @@ stdenvNoCC.mkDerivation {
     install -D -m644 -t "$share" fenrir.py fenrir_voice.py names.py
     install -D -m755 -t "$share" fenrir-voice-helper
     substituteInPlace "$share/fenrir-voice-helper" \
-      --replace-fail '#!/usr/bin/env -S python3 -I' '#!${python3.interpreter} -I'
+      --replace-fail '#!/usr/bin/env -S python3 -I' '#!${python3.interpreter} -I' \
+      --replace-fail '"/usr/bin:/bin"' '"${lib.getBin systemd}/bin:/usr/bin:/bin"'
     ${python.interpreter} -m compileall -q --invalidation-mode unchecked-hash "$share"
     install -D -m644 -t "$out/share/applications" fenrir-voice.desktop
     install -D -m644 fenrir-voice.policy "$out/share/polkit-1/actions/io.github.joshknnd1982.fenrir-voice.policy"
