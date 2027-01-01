@@ -61,4 +61,4 @@ It asks Speech Dispatcher for the voices, and gives the chosen one to Fenrir thr
 
 ## License
 
-MIT. Fenrir is by Chrys and Storm Dragon, under the GPL, and is not a part of this program.
+MIT, by Josh Kennedy. Fenrir is a program of its own and not a part of this one: it was created by Chrys, is maintained by Storm Dragon, and is under the GNU GPL, version 3 or later.
