@@ -42,10 +42,7 @@ def as_root(choice: fenrir.Choice, tell) -> str:
 
 
 class Choices(Gtk.ListBox):
-    """A list that Tab stops at once: the arrow keys choose in it. Each row stands for a value.
-
-    The rows get no accessible name: screen readers read the label in them. A name that is set is an event to the screen reader for
-    every row, and Linda was silent for 20 seconds after a thousand of them."""
+    """A list that Tab stops at once: the arrow keys choose in it. Each row stands for a value."""
 
     def __init__(self, name: str, hint: str, chosen):
         super().__init__(selection_mode=Gtk.SelectionMode.BROWSE)
@@ -71,6 +68,10 @@ class Choices(Gtk.ListBox):
         for words, row_value in rows:
             row = Gtk.ListBoxRow()
             row.add(Gtk.Label(label=words, xalign=0, margin=4))
+            # The name is for Linda's search by letters. It is set without telling anyone: else it is an event to the screen reader
+            # for every row, and Linda said nothing for 20 seconds after a thousand of them.
+            row.get_accessible().freeze_notify()
+            row.get_accessible().set_name(words)
             row.words, row.value = words, row_value
             self.add(row)
             made.append(row)
@@ -81,6 +82,15 @@ class Choices(Gtk.ListBox):
         self.filling = False
         if had_focus:
             self.focus_row()
+
+    def do_focus(self, direction) -> bool:
+        """GTK's own list goes from row to row with Tab too."""
+        if self.get_focus_child() is not None and direction in (Gtk.DirectionType.TAB_FORWARD, Gtk.DirectionType.TAB_BACKWARD):
+            return False
+        if self.get_focus_child() is None and self.get_selected_row():
+            self.focus_row()
+            return True
+        return Gtk.ListBox.do_focus(self, direction)
 
     def focus_row(self) -> None:
         (self.get_selected_row() or self).grab_focus()

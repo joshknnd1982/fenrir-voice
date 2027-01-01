@@ -68,7 +68,7 @@ def quickly(keys, *words, limit=2.0):
     reader.new()
     began, said = time.monotonic(), []
     desk.key(*keys.split())
-    while time.monotonic() - began < 60 and not all(plain(w) in plain(" ".join(said)) for w in words):
+    while time.monotonic() - began < 30 and not all(plain(w) in plain(" ".join(said)) for w in words):
         time.sleep(0.05)
         said += reader.new()
     took = time.monotonic() - began
@@ -85,13 +85,19 @@ time.sleep(0.5)
 quickly("Up", "English")
 time.sleep(0.5)
 if which == "linda":    # she searches by letters in such lists
-    desk.write("germ")
-    time.sleep(1.5)
-    r.check("letters go to German", "German" in " ".join(reader.new()))
-    time.sleep(1.5)
-    desk.write("engl")
-    time.sleep(1.5)
-    r.check("and back to English", "English" in " ".join(reader.new()))
+    for letters, language in (("germ", "German"), ("engl", "English")):
+        reader.new()
+        desk.write(letters)
+        time.sleep(1.5)
+        said = " | ".join(reader.new())
+        r.check(f"{letters} goes to {language}", said.endswith(language), said)
+        time.sleep(1)
+quickly("Tab", "Voice")
+quickly("Tab", "Variant")
+quickly("Tab", "Speed")
+quickly("shift+Tab", "Variant")
+quickly("shift+Tab", "Voice")
+quickly("shift+Tab", "Language", "English")
 quickly("alt+v", "Voice", "English_(America), en-US")
 quickly("Up", "English_(Received_Pronunciation)")
 quickly("Down", "English_(America), en-US")
