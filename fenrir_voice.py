@@ -264,7 +264,9 @@ class Window(Gtk.ApplicationWindow):
         voices.sort(key=lambda v: "+" in v.name)        # eSpeak's plain voices before their many variants
         dialects = len({v.language.lower() for v in voices}) > 1
         rows = [(f"{v.name}, {v.language}" if dialects and v.language.lower() not in v.name.lower() else v.name, v) for v in voices]
-        now = next((v for v in voices if v.name == self.now.voice), None)
+        desktop = GLib.get_language_names()[0].partition(".")[0].replace("_", "-").lower()
+        now = next((v for v in voices if v.name == self.now.voice),
+                   next((v for v in voices if v.language.lower() == desktop), None))      # American English before the others, for en_US
         self.names.fill(rows or [("The synthesizer's usual voice", fenrir.Voice("", ""))], now)
 
     # ----- the buttons -----

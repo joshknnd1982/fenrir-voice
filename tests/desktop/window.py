@@ -19,10 +19,10 @@ reader = desk.Reader(which, [reader_command], folder, speech)
 r.check(f"{which} starts", reader.ready(), desk.read(reader.printed)[-1500:])
 
 
-def start():
-    p = desk.Program([command], folder, LANG="en_US.UTF-8", SPEECHD_ADDRESS=f"unix_socket:{speech.runtime}/speech-dispatcher/speechd.sock")
+def start(address="", seconds=4):
+    p = desk.Program([command], folder, LANG="en_US.UTF-8", SPEECHD_ADDRESS=address or f"unix_socket:{speech.runtime}/speech-dispatcher/speechd.sock")
     r.check("the window comes up", p.wait_for_window(), p.printed())
-    time.sleep(4)
+    time.sleep(seconds)
     return p
 
 
@@ -70,7 +70,7 @@ hears("Alt+L: the language is the one of the desktop", press("alt+l"), "English"
 hears("German", press("Down"), "German")
 hears("and back", press("Up"), "English")
 hears("Alt+V: the voices", press("alt+v"), "English_(America), en-US")
-hears("the next one", press("Down"), "English_(Great_Britain)")
+hears("the one before", press("Up"), "English_(Great_Britain)")
 hears("the last one", press("End"), "Annie")
 press("Return")
 tried("espeak-ng", voice="English_(America)+Annie", rate=0, pitch=0, volume=100)
@@ -112,6 +112,16 @@ for _ in range(5):
     p = start()
     start_words = " | ".join(reader.new())
     hears(f"start: {start_words}", start_words, "Fenrir Voice", "Synthesizer", "eSpeak NG")
+    press("Escape", seconds=1)
+
+print("--- when the voices take long")
+for delay in (1.2, 1.5, 1.8, 4):
+    r.check("the window is closed", desk.wait(lambda: p.process.poll() is not None, 10))
+    reader.new()
+    slow = desk.fresh_folder(f"slow-{which}-{delay}")
+    p = start(desk.slowly(speech, slow, delay), 4 + delay)
+    start_words = " | ".join(reader.new())
+    hears(f"{delay} seconds: {start_words}", start_words, "Fenrir Voice", "Synthesizer", "eSpeak NG")
     press("Escape", seconds=1)
 print(p.printed())
 r.check("no complaints of the program", not re.search("Traceback|CRITICAL", p.printed()))

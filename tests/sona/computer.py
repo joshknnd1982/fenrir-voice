@@ -38,6 +38,10 @@ def part(name):
         BAD.append(name)
         print(f"FAIL {name}: {e!r}")
         machine.screenshot(f"fail-{len(BAD)}")
+    finally:
+        # Linda's log of this part, into the result
+        machine.execute(f"cp {LOG} /tmp/linda-{name.split()[0]}.log")
+        machine.copy_from_machine(f"/tmp/linda-{name.split()[0]}.log")
 
 
 def person(command):
@@ -135,6 +139,14 @@ def speech_of_settings():
     return machine.succeed(f"sed -n '/presentation.speech/,/^\\[key/p' {SETTINGS}")
 
 
+def linda_writes_down():
+    """Linda again, with a log of all she says. Only when she has started is anything else done."""
+    machine.execute(f"rm -f {LOG}")
+    machine.execute(person("linda --debug-logging") + " >/dev/null 2>&1 &")
+    machine.wait_until_succeeds(f"grep -q 'Speaking \\[' {LOG}", timeout=120)
+    time.sleep(8)
+
+
 def open_window():
     since = mark()
     run("systemd-run --user --collect --setenv=DISPLAY=:0 $(command -v fenrir-voice)")
@@ -151,6 +163,8 @@ def give_password(since):
     if asked:
         machine.wait_for_window("^Administrator password needed$", timeout=20)
         time.sleep(2)
+        words = said(since, "Fenrir Voice needs a password to change the voice of Fenrir")
+        assert "/nix/store" not in words, "the password window reads out a command"
         machine.screenshot("password")
         run("xdotool type --delay 80 sona")
         key("Return")
@@ -161,29 +175,27 @@ start_all()
 desktop()
 machine.execute(person("xdotool key Escape"))
 time.sleep(3)
-machine.execute(person("linda --debug-logging") + " >/dev/null 2>&1 &")
-machine.wait_until_succeeds(f"grep -q 'Speaking \\[' {LOG}", timeout=120)
-time.sleep(5)
+linda_writes_down()
 
-with part("Fenrir has Sona's usual voice, and its start line forces none"):
+with part("1 Fenrir has Sona's usual voice, and its start line forces none"):
     line = machine.succeed("systemctl show fenrir.service -p ExecStart")
     print(line)
     assert "-speech-module" not in line, line
     first = fenrir_speaks("1-usual-voice")
     assert first == "openevv", first
 
-with part("The window opens from the menu entry's command, and Linda reads it"):
+with part("2 The window opens from the menu entry's command, and Linda reads it"):
     since = open_window()
     machine.screenshot("window")
     said(since, "Fenrir Voice", "Synthesizer", "OpenEVV")
     entry = run("grep -h ^Exec= /run/current-system/sw/share/applications/fenrir-voice.desktop")
     assert entry.strip() == "Exec=fenrir-voice", entry
 
-with part("Another synthesizer and voice are chosen and tried"):
+with part("3 Another synthesizer and voice are chosen and tried"):
     said(key("alt+s", "Home"), "eSpeak NG")
     time.sleep(3)
     said(key("alt+l"), "English")
-    voice = said(key("alt+v", "Down"), "English")
+    said(key("alt+v"), "English (America)")
     before = sent("sona", "espeak-ng")
     key("alt+t")
     time.sleep(6)
@@ -191,7 +203,7 @@ with part("Another synthesizer and voice are chosen and tried"):
     print("tried:", tried, "bytes")
     assert tried > 3000, "the voice was not to be heard when it was tried"
 
-with part("Fenrir takes it at once"):
+with part("4 Fenrir takes it at once"):
     pid = machine.succeed("systemctl show fenrir.service -p MainPID --value").strip()
     since = key("alt+u")
     give_password(since)
@@ -206,20 +218,19 @@ with part("Fenrir takes it at once"):
     assert fenrir_speaks("2-new-voice") == "espeak-ng"
     assert machine.succeed("systemctl show fenrir.service -p MainPID --value").strip() == pid, "Fenrir was started again"
 
-with part("It is still there after the computer was off"):
+with part("5 It is still there after the computer was off"):
     machine.shutdown()
     machine.start()
     desktop()
     assert fenrir_speaks("3-after-a-restart") == "espeak-ng"
     journal = machine.succeed("journalctl -b -u fenrir.service --no-pager -o cat")
     assert "speech selection unavailable" not in journal, journal
-    machine.execute(person("linda --debug-logging") + " >/dev/null 2>&1 &")
-    time.sleep(20)
+    linda_writes_down()
     since = open_window()
     said(since, "Fenrir Voice", "eSpeak NG")
     key("Escape")
 
-with part("The start line of before loses the voice, and the window says so"):
+with part("6 The start line of before loses the voice, and the window says so"):
     machine.succeed("mkdir -p /run/systemd/system/fenrir.service.d; "
                     "printf '[Service]\\nExecStart=\\nExecStart=%s\\n' \"$(cat /etc/fenrir-before)\" > /run/systemd/system/fenrir.service.d/before.conf; "
                     "systemctl daemon-reload; systemctl restart fenrir.service")

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- What the password window says. Without this it reads out the whole command. -->
+<policyconfig>
+  <vendor>Fenrir Voice</vendor>
+  <action id="io.github.joshknnd1982.fenrir-voice.change">
+    <description>Change the voice of Fenrir</description>
+    <message>Fenrir Voice needs a password to change the voice of Fenrir, the screen reader of the text consoles.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">@helper@</annotate>
+  </action>
+</policyconfig>

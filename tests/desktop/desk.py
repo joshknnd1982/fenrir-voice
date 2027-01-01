@@ -8,8 +8,10 @@ import os
 import re
 import shutil
 import signal
+import socket
 import subprocess
 import sys
+import threading
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -111,7 +113,7 @@ class Speech:
 
     VOICES = {"writer": ["male1 en-US none"], "klattara": ["Steve en-US none", "Brittany en-US none"],
               "rhvoice": ["Alan en-GB none", "Evgeniy en-US none", "Anna ru none", "Hana cs none"],
-              "espeak-ng": ["German de none", "English_(America) en-US none", "English_(America)+Annie en-US Annie", "English_(Great_Britain) en-GB none"]}
+              "espeak-ng": ["German de none", "English_(Great_Britain) en-GB none", "English_(America) en-US none", "English_(America)+Annie en-US Annie"]}
 
     def __init__(self, folder: str):
         self.runtime, config = os.path.join(folder, "run"), os.path.join(folder, "sdconf")
@@ -137,6 +139,30 @@ class Speech:
         """Everything that this synthesizer was told to say."""
         lines = [json.loads(line) for line in read(self.record).splitlines() if line.endswith("}")]
         return [line for line in lines if line["event"] == "say" and line["module"] == module]
+
+
+def slowly(speech: Speech, folder: str, seconds: float) -> str:
+    """The address of the same Speech Dispatcher, when it takes its time to answer, as after the computer started."""
+    path = os.path.join(folder, "slow.sock")
+    server = socket.socket(socket.AF_UNIX)
+    server.bind(path)
+    server.listen()
+
+    def carry(a, b):
+        while data := a.recv(65536):
+            b.sendall(data)
+        b.close()
+
+    def serve():
+        while True:
+            one = server.accept()[0]
+            time.sleep(seconds)
+            other = socket.socket(socket.AF_UNIX)
+            other.connect(os.path.join(speech.runtime, "speech-dispatcher", "speechd.sock"))
+            for pair in ((one, other), (other, one)):
+                threading.Thread(target=carry, args=pair, daemon=True).start()
+    threading.Thread(target=serve, daemon=True).start()
+    return "unix_socket:" + path
 
 
 class Reader:

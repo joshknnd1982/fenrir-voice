@@ -30,6 +30,7 @@ stdenvNoCC.mkDerivation {
       ./README.md
       ./fenrir-voice-helper
       ./fenrir-voice.desktop
+      ./fenrir-voice.policy
       ./fenrir.py
       ./fenrir_voice.py
       ./names.py
@@ -57,6 +58,8 @@ stdenvNoCC.mkDerivation {
       --replace-fail '#!/usr/bin/env -S python3 -I' '#!${python3.interpreter} -I'
     ${python.interpreter} -m compileall -q --invalidation-mode unchecked-hash "$share"
     install -D -m644 -t "$out/share/applications" fenrir-voice.desktop
+    install -D -m644 fenrir-voice.policy "$out/share/polkit-1/actions/io.github.joshknnd1982.fenrir-voice.policy"
+    substituteInPlace "$out"/share/polkit-1/actions/*.policy --replace-fail @helper@ "$share/fenrir-voice-helper"
     install -D -m644 -t "$out/share/doc/fenrir-voice" README.md LICENSE
     runHook postInstall
   '';
@@ -75,6 +78,7 @@ stdenvNoCC.mkDerivation {
   installCheckPhase = ''
     runHook preInstallCheck
     desktop-file-validate "$out"/share/applications/*.desktop
+    ${python.interpreter} -c 'import sys, xml.dom.minidom as x; x.parse(sys.argv[1])' "$out"/share/polkit-1/actions/*.policy
     PYTHONDONTWRITEBYTECODE=1 FENRIR_VOICE="$out/share/fenrir-voice" ${python.interpreter} tests/test_fenrir.py
     xvfb-run -a "$out/bin/fenrir-voice" --version
     runHook postInstallCheck
