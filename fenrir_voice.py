@@ -42,7 +42,10 @@ def as_root(choice: fenrir.Choice, tell) -> str:
 
 
 class Choices(Gtk.ListBox):
-    """A list that Tab stops at once: the arrow keys choose in it. Each row stands for a value."""
+    """A list that Tab stops at once: the arrow keys choose in it. Each row stands for a value.
+
+    The rows get no accessible name: screen readers read the label in them. A name that is set is an event to the screen reader for
+    every row, and Linda was silent for 20 seconds after a thousand of them."""
 
     def __init__(self, name: str, hint: str, chosen):
         super().__init__(selection_mode=Gtk.SelectionMode.BROWSE)
@@ -54,6 +57,12 @@ class Choices(Gtk.ListBox):
 
     def fill(self, rows: list, value=None) -> None:
         """rows: (words, value). The row with this value is chosen, or the first one."""
+        if [(row.words, row.value) for row in self.get_children()] == rows:
+            # The same again, such as the variants of another voice: only the choice
+            self.filling = True
+            self.select_row(next((row for row in self.get_children() if row.value == value), self.get_row_at_index(0)))
+            self.filling = False
+            return
         had_focus = self.get_focus_child() is not None or self.is_focus()
         self.filling = True
         for row in self.get_children():
@@ -62,8 +71,7 @@ class Choices(Gtk.ListBox):
         for words, row_value in rows:
             row = Gtk.ListBoxRow()
             row.add(Gtk.Label(label=words, xalign=0, margin=4))
-            row.get_accessible().set_name(words)
-            row.value = row_value
+            row.words, row.value = words, row_value
             self.add(row)
             made.append(row)
         pick = next((row for row in made if row.value == value), made[0] if made else None)
@@ -86,7 +94,8 @@ class Choices(Gtk.ListBox):
 class Window(Gtk.ApplicationWindow):
     def __init__(self, app):
         super().__init__(application=app, title="Fenrir Voice", default_width=640, default_height=620, border_width=12)
-        self.voices = {}        # synthesizer: its voices, or the reason why there are none
+        self.voices = {}        # synthesizer: its voices
+        self.varied = {}
         self.asked = 0          # number of the newest question for voices; answers to older ones are late
         self.timer = 0
         self.busy = self.loading = self.came = False
@@ -101,17 +110,23 @@ class Window(Gtk.ApplicationWindow):
 
         self.synthesizers = Choices("Synthesizer", "", self.synthesizer_chosen)
         self.languages = Choices("Language", "", self.language_chosen)
-        self.names = Choices("Voice", "Enter tries the voice", lambda: None)
-        self.names.connect("row-activated", lambda *_: self.test())
+        self.names = Choices("Voice", "Enter tries the voice", self.voice_chosen)
+        self.variants = Choices("Variant", "Enter tries the variant", lambda: None)
+        for tried in (self.names, self.variants):
+            tried.connect("row-activated", lambda *_: self.test())
         lists = Gtk.Box(spacing=8)
         page.pack_start(lists, True, True, 0)
-        for words, child in (("_Synthesizer", self.synthesizers), ("_Language", self.languages), ("_Voice", self.names)):
+        for words, child in (("_Synthesizer", self.synthesizers), ("_Language", self.languages), ("_Voice", self.names), ("Va_riant", self.variants)):
             part = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
             part.pack_start(Gtk.Label(label=words, use_underline=True, xalign=0, mnemonic_widget=child), False, False, 0)
             around = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, can_focus=False, shadow_type=Gtk.ShadowType.IN)
             around.add(child)
             part.pack_start(around, True, True, 0)
             lists.pack_start(part, True, True, 0)
+            part.show_all()
+        part.set_no_show_all(True)      # the variants: only for a synthesizer that has some
+        part.hide()
+        self.variant_part = part
 
         numbers = Gtk.Box(spacing=8)
         page.pack_start(numbers, False, False, 0)
@@ -261,13 +276,30 @@ class Window(Gtk.ApplicationWindow):
 
     def language_chosen(self) -> None:
         voices = [v for v in self.voices.get(self.synthesizers.value) or [] if base(v.language) == self.languages.value]
-        voices.sort(key=lambda v: "+" in v.name)        # eSpeak's plain voices before their many variants
+        # eSpeak has each of its voices a hundred times more, as "voice+variant": they get a list of their own.
+        names = {v.name for v in voices}
+        self.varied = {}        # voice: {variant: the voice with it}
+        for v in voices:
+            voice, plus, variant = v.name.partition("+")
+            if plus and voice in names:
+                self.varied.setdefault(voice, {})[variant] = v
+        voices = [v for v in voices if "+" not in v.name or v.name.partition("+")[0] not in names]
         dialects = len({v.language.lower() for v in voices}) > 1
         rows = [(f"{v.name}, {v.language}" if dialects and v.language.lower() not in v.name.lower() else v.name, v) for v in voices]
         desktop = GLib.get_language_names()[0].partition(".")[0].replace("_", "-").lower()
-        now = next((v for v in voices if v.name == self.now.voice),
+        now = next((v for v in voices if v.name in (self.now.voice, self.now.voice.partition("+")[0])),
                    next((v for v in voices if v.language.lower() == desktop), None))      # American English before the others, for en_US
         self.names.fill(rows or [("The synthesizer's usual voice", fenrir.Voice("", ""))], now)
+        self.voice_chosen(self.now.voice.partition("+")[2])
+
+    def voice_chosen(self, variant: str | None = None) -> None:
+        """The variants of this voice, with the same one chosen as before, or at first with this one."""
+        if self.variants.value is not None:
+            variant = self.variants.value
+        variants = sorted(self.varied.get(self.names.value.name if self.names.value else "", ()), key=str.casefold)
+        if variants:
+            self.variants.fill([("No variant", "")] + [(name, name) for name in variants], variant or "")
+        self.variant_part.set_visible(bool(variants))
 
     # ----- the buttons -----
 
@@ -277,6 +309,7 @@ class Window(Gtk.ApplicationWindow):
         if self.loading or self.synthesizers.value is None or voice is None:
             self.tell("Still looking for voices. Try again in a moment.")
             return None
+        voice = self.varied.get(voice.name, {}).get(self.variants.value, voice)
         for number in self.numbers.values():
             number.update()         # a number that was typed and not left yet
         return fenrir.Choice(self.synthesizers.value, voice.language, voice.name,

@@ -108,12 +108,25 @@ class Program:
         return read(self.out)[-3000:]
 
 
+def many_voices() -> list[str]:
+    """As many voices as the real eSpeak NG has: 110 languages, English in nine dialects, and each of them with a hundred variants."""
+    codes = ("af sq am ar an hy as az ba be bn bs bg ca zh hr cs da nl en eo et fa fi fr gd ka de el kl gn gu ht he hi hu is id io ia ga it ja kn kk "
+             "ko ku ky la lv lt lb mk ms ml mt mi mr ne nb or om pa pl pt qu ro ru sr tn sd si sk sl es sw sv ta tt te th tr tk uk ur ug uz vi cy "
+             "yi zu xh so sn rw ps my mn lo km jv ig ha fy fo").split()
+    voices = [(f"Language_{code}", code) for code in codes if code not in ("en", "de")] + [("German", "de")]
+    voices += [("English_(Caribbean)", "en-029"), ("English_(Great_Britain)", "en-GB"), ("English_(Scotland)", "en-GB-SCOTLAND"),
+               ("English_(Lancaster)", "en-GB-X-GBCLAN"), ("English_(West_Midlands)", "en-GB-X-GBCWMD"), ("English_(Received_Pronunciation)", "en-GB-X-RP"),
+               ("English_(America)", "en-US"), ("English_(America,_New_York_City)", "en-US-NYC"), ("English_(Shavian)", "en-SHAW")]
+    variants = ["Annie", "Whisper"] + [f"Person{n}" for n in range(98)]
+    return [f"{name}{variant} {code} none" for name, code in voices for variant in ("", *("+" + v for v in variants))]
+
+
 class Speech:
     """A Speech Dispatcher whose synthesizers write down what they are told to say: one for Orca, and some to choose from."""
 
     VOICES = {"writer": ["male1 en-US none"], "klattara": ["Steve en-US none", "Brittany en-US none"],
               "rhvoice": ["Alan en-GB none", "Evgeniy en-US none", "Anna ru none", "Hana cs none"],
-              "espeak-ng": ["German de none", "English_(Great_Britain) en-GB none", "English_(America) en-US none", "English_(America)+Annie en-US Annie"]}
+              "espeak-ng": many_voices()}
 
     def __init__(self, folder: str):
         self.runtime, config = os.path.join(folder, "run"), os.path.join(folder, "sdconf")

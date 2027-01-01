@@ -63,17 +63,52 @@ print("--- Tab goes through everything")
 for name in ("Language", "Voice", "Speed", "Pitch", "Volume", "Test this voice", "Use this voice for Fenrir", "Close", "Its voice now"):
     hears(f"Tab: {name}", press("Tab", seconds=1), name)
 
-print("--- the lists")
-hears("Alt+S: the synthesizers", press("alt+s"), "writer")
-hears("Home: the first one", press("Home", seconds=2), "eSpeak NG")
-hears("Alt+L: the language is the one of the desktop", press("alt+l"), "English")
-hears("German", press("Down"), "German")
-hears("and back", press("Up"), "English")
-hears("Alt+V: the voices", press("alt+v"), "English_(America), en-US")
-hears("the one before", press("Up"), "English_(Great_Britain)")
-hears("the last one", press("End"), "Annie")
+def quickly(keys, *words, limit=2.0):
+    """The screen reader says this soon after the key. Silence is what long lists do to it."""
+    reader.new()
+    began, said = time.monotonic(), []
+    desk.key(*keys.split())
+    while time.monotonic() - began < 60 and not all(plain(w) in plain(" ".join(said)) for w in words):
+        time.sleep(0.05)
+        said += reader.new()
+    took = time.monotonic() - began
+    r.check(f"{keys}: {' | '.join(said)}, after {took:.1f} seconds", took < limit)
+
+
+print("--- the lists, with as many voices as eSpeak NG has")
+quickly("alt+s", "writer")
+quickly("Home", "eSpeak NG")
+time.sleep(0.8)         # the voices come now
+quickly("alt+l", "Language", "English")
+quickly("Down", "Esperanto")
+time.sleep(0.5)
+quickly("Up", "English")
+time.sleep(0.5)
+if which == "linda":    # she searches by letters in such lists
+    desk.write("germ")
+    time.sleep(1.5)
+    r.check("letters go to German", "German" in " ".join(reader.new()))
+    time.sleep(1.5)
+    desk.write("engl")
+    time.sleep(1.5)
+    r.check("and back to English", "English" in " ".join(reader.new()))
+quickly("alt+v", "Voice", "English_(America), en-US")
+quickly("Up", "English_(Received_Pronunciation)")
+quickly("Down", "English_(America), en-US")
+quickly("alt+r", "Variant", "No variant")
+quickly("Down", "Annie")
 press("Return")
 tried("espeak-ng", voice="English_(America)+Annie", rate=0, pitch=0, volume=100)
+quickly("alt+s", "eSpeak NG")
+quickly("Down", "klattara")
+time.sleep(0.8)
+quickly("alt+v", "Voice")
+quickly("Tab", "Speed")     # no variants here
+quickly("alt+s", "klattara")
+quickly("Up", "eSpeak NG")
+time.sleep(0.8)
+quickly("alt+r", "Variant", "Annie")
+quickly("alt+v", "Voice", "English_(America), en-US")
 
 print("--- speed")
 hears("Alt+E: the speed and its value", press("alt+e"), "Speed", "0")
@@ -101,7 +136,8 @@ p = start()
 start_words = " | ".join(reader.new())
 print("        at the start:", start_words)
 hears("it starts with the synthesizer that Fenrir has", start_words, "eSpeak NG")
-hears("and with its voice", press("alt+v"), "Annie")
+hears("and with its voice", press("alt+v"), "English_(America)")
+hears("and its variant", press("alt+r"), "Annie")
 hears("and its speed", press("alt+e"), "25")
 press("Escape")
 
@@ -112,6 +148,7 @@ for _ in range(5):
     p = start()
     start_words = " | ".join(reader.new())
     hears(f"start: {start_words}", start_words, "Fenrir Voice", "Synthesizer", "eSpeak NG")
+    quickly("alt+l", "Language")
     press("Escape", seconds=1)
 
 print("--- when the voices take long")
