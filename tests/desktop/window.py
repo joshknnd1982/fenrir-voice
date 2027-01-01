@@ -104,6 +104,15 @@ hears("it starts with the synthesizer that Fenrir has", start_words, "eSpeak NG"
 hears("and with its voice", press("alt+v"), "Annie")
 hears("and its speed", press("alt+e"), "25")
 press("Escape")
+
+print("--- the title is said at every start")
+for _ in range(5):
+    r.check("the window is closed", desk.wait(lambda: p.process.poll() is not None, 10))
+    reader.new()
+    p = start()
+    start_words = " | ".join(reader.new())
+    hears(f"start: {start_words}", start_words, "Fenrir Voice", "Synthesizer", "eSpeak NG")
+    press("Escape", seconds=1)
 print(p.printed())
 r.check("no complaints of the program", not re.search("Traceback|CRITICAL", p.printed()))
 r.end()

@@ -136,9 +136,17 @@ class Window(Gtk.ApplicationWindow):
         page.pack_start(self.status, False, False, 0)
 
         self.connect("key-press-event", lambda _w, event: event.keyval == Gdk.KEY_Escape and (self.close() or True))
-        self.show_all()
+        page.show_all()
         self.look()
         self.start()
+        # The window comes when the synthesizers are known: when the focus moves right after a window came up, a screen reader
+        # breaks off the title. But it doesn't wait long for them.
+        GLib.timeout_add(1500, self.appear)
+
+    def appear(self) -> bool:
+        if not self.get_visible():
+            self.present()
+        return False
 
     # ----- what is said -----
 
@@ -150,6 +158,7 @@ class Window(Gtk.ApplicationWindow):
 
     def message(self, text: str, error: bool = False) -> None:
         """A message in a window of its own, which every screen reader reads."""
+        self.appear()
         self.status.set_text(text)
         box = Gtk.MessageDialog(transient_for=self, modal=True, title="Fenrir Voice", text=text, buttons=Gtk.ButtonsType.OK,
                                 message_type=Gtk.MessageType.ERROR if error else Gtk.MessageType.INFO)
@@ -208,6 +217,7 @@ class Window(Gtk.ApplicationWindow):
         self.synthesizers.fill(sorted(((synthesizer_name(m), m) for m in modules), key=lambda row: row[0].casefold()),
                                self.now.module or usual)
         self.synthesizers.focus_row()
+        self.appear()
         self.load()
 
     def synthesizer_chosen(self) -> None:
@@ -316,8 +326,11 @@ class App(Gtk.Application):
         super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.FLAGS_NONE)
 
     def do_activate(self):
-        window = self.get_active_window() or Window(self)
-        window.present()
+        windows = self.get_windows()
+        if windows:
+            windows[0].present()
+        else:
+            Window(self)
 
 
 if __name__ == "__main__":
