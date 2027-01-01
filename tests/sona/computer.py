@@ -143,7 +143,8 @@ def linda_writes_down():
     """Linda again, with a log of all she says. Only when she has started is anything else done."""
     machine.execute(f"rm -f {LOG}")
     machine.execute(person("linda --debug-logging") + " >/dev/null 2>&1 &")
-    machine.wait_until_succeeds(f"grep -q 'Speaking \\[' {LOG}", timeout=120)
+    # (Not until she says something: with no focus on the desktop, as after a restart, she says nothing.)
+    machine.wait_until_succeeds(f"grep -qE '(NVDA|Linda) initialized' {LOG}", timeout=120)
     time.sleep(8)
 
 
@@ -157,8 +158,10 @@ def open_window():
 
 def give_password(since):
     """The password window, when this Sona asks for the password."""
-    time.sleep(4)
-    asked = "Type your password" in spoken(since)
+    until = time.time() + 30
+    while time.time() < until and not re.search("Your password|Fenrir now speaks", spoken(since)):
+        time.sleep(1)
+    asked = "Your password" in spoken(since)
     print("a password is asked:", asked)
     if asked:
         machine.wait_for_window("^Administrator password needed$", timeout=20)
@@ -226,9 +229,11 @@ with part("5 It is still there after the computer was off"):
     journal = machine.succeed("journalctl -b -u fenrir.service --no-pager -o cat")
     assert "speech selection unavailable" not in journal, journal
     linda_writes_down()
-    since = open_window()
-    said(since, "Fenrir Voice", "eSpeak NG")
-    key("Escape")
+    for _ in range(3):
+        since = open_window()
+        said(since, "Fenrir Voice", "Synthesizer", "eSpeak NG")
+        key("Escape")
+        machine.wait_until_fails("pgrep -u sona -f fenrir_voice.py", timeout=20)
 
 with part("6 The start line of before loses the voice, and the window says so"):
     machine.succeed("mkdir -p /run/systemd/system/fenrir.service.d; "
