@@ -11,6 +11,7 @@
 # Which synthesizer spoke is told by the sound that its module handed over
 # (/proc), and the sound card is recorded into the result.
 import array
+import contextlib
 import os
 import re
 import shlex
@@ -20,6 +21,23 @@ import wave
 LOG = "/home/sona/.local/state/linda/nvda.log"
 SETTINGS = "/etc/fenrirscreenreader/settings/settings.toml"
 HEARD = 0.002
+DESKTOP = ""     # the number of the console with the desktop
+
+
+BAD = []
+
+
+@contextlib.contextmanager
+def part(name):
+    """A part of the test. When it goes wrong, the others still run, and the test fails at the end."""
+    print("=== " + name)
+    try:
+        yield
+        print("PASS " + name)
+    except Exception as e:
+        BAD.append(name)
+        print(f"FAIL {name}: {e!r}")
+        machine.screenshot(f"fail-{len(BAD)}")
 
 
 def person(command):
@@ -90,10 +108,12 @@ def fenrir_speaks(name):
         samples = array.array("h", w.readframes(w.getnframes()))
     loud = (sum(s * s for s in samples) / max(1, len(samples))) ** 0.5 / 32768
     print(f"{name}: loudness {loud:.5f}, bytes {spoke}")
-    assert loud > HEARD, f"{name}: nothing was heard on the text console"
     machine.succeed(f"chvt {DESKTOP}")
     machine.sleep(4)
-    most = max(spoke, key=spoke.get)
+    if loud <= HEARD or max(spoke.values()) <= 3000:
+        print(machine.execute("journalctl -b -u fenrir.service --no-pager -o cat | tail -20; pgrep -a -u root 'sd_|speech-disp'")[1])
+    assert loud > HEARD, f"{name}: nothing was heard on the text console"
+    most = max(spoke, key=lambda m: spoke[m])
     assert spoke[most] > 3000, spoke
     return most
 
@@ -145,21 +165,21 @@ machine.execute(person("linda --debug-logging") + " >/dev/null 2>&1 &")
 machine.wait_until_succeeds(f"grep -q 'Speaking \\[' {LOG}", timeout=120)
 time.sleep(5)
 
-with subtest("Fenrir has Sona's usual voice, and its start line forces none"):
+with part("Fenrir has Sona's usual voice, and its start line forces none"):
     line = machine.succeed("systemctl show fenrir.service -p ExecStart")
     print(line)
     assert "-speech-module" not in line, line
     first = fenrir_speaks("1-usual-voice")
     assert first == "openevv", first
 
-with subtest("The window opens from the menu entry's command, and Linda reads it"):
+with part("The window opens from the menu entry's command, and Linda reads it"):
     since = open_window()
     machine.screenshot("window")
     said(since, "Fenrir Voice", "Synthesizer", "OpenEVV")
     entry = run("grep -h ^Exec= /run/current-system/sw/share/applications/fenrir-voice.desktop")
     assert entry.strip() == "Exec=fenrir-voice", entry
 
-with subtest("Another synthesizer and voice are chosen and tried"):
+with part("Another synthesizer and voice are chosen and tried"):
     said(key("alt+s", "Home"), "eSpeak NG")
     time.sleep(3)
     said(key("alt+l"), "English")
@@ -171,7 +191,7 @@ with subtest("Another synthesizer and voice are chosen and tried"):
     print("tried:", tried, "bytes")
     assert tried > 3000, "the voice was not to be heard when it was tried"
 
-with subtest("Fenrir takes it at once"):
+with part("Fenrir takes it at once"):
     pid = machine.succeed("systemctl show fenrir.service -p MainPID --value").strip()
     since = key("alt+u")
     give_password(since)
@@ -186,7 +206,7 @@ with subtest("Fenrir takes it at once"):
     assert fenrir_speaks("2-new-voice") == "espeak-ng"
     assert machine.succeed("systemctl show fenrir.service -p MainPID --value").strip() == pid, "Fenrir was started again"
 
-with subtest("It is still there after the computer was off"):
+with part("It is still there after the computer was off"):
     machine.shutdown()
     machine.start()
     desktop()
@@ -199,7 +219,7 @@ with subtest("It is still there after the computer was off"):
     said(since, "Fenrir Voice", "eSpeak NG")
     key("Escape")
 
-with subtest("The start line of before loses the voice, and the window says so"):
+with part("The start line of before loses the voice, and the window says so"):
     machine.succeed("mkdir -p /run/systemd/system/fenrir.service.d; "
                     "printf '[Service]\\nExecStart=\\nExecStart=%s\\n' \"$(cat /etc/fenrir-before)\" > /run/systemd/system/fenrir.service.d/before.conf; "
                     "systemctl daemon-reload; systemctl restart fenrir.service")
@@ -217,3 +237,6 @@ with subtest("The start line of before loses the voice, and the window says so")
     key("Return")
     key("Escape")
     assert fenrir_speaks("5-until-the-next-start") == "espeak-ng"
+
+print(f"{len(BAD)} parts failed: {BAD}" if BAD else "all parts passed")
+assert not BAD, BAD

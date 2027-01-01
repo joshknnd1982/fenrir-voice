@@ -40,6 +40,17 @@ jobs:
             system-features = nixos-test benchmark big-parallel kvm
             extra-substituters = https://sonalinux.com/sona-cache
             extra-trusted-public-keys = sona-cache-1:WsRLh2UQXZ6KZ7vphtecs3kJhcG93ymTOcyFo9JTdq0=
+      # What no cache has (a good ten minutes of building) is kept from one run to the next.
+      - uses: actions/cache/restore@v4
+        with:
+          path: kept
+          key: kept-${{ github.run_id }}
+          restore-keys: kept-
+      - name: What an earlier run built
+        run: |
+          test -e kept/built.zst || exit 0
+          xargs nix-store --realise < kept/needs > /dev/null 2>&1 || true
+          zstd -dc kept/built.zst | sudo "$(command -v nix-store)" --import | wc -l
       - name: The fingerprint in Sona's list is the one that nix flake prefetch gives
         working-directory: sona
         run: |
@@ -59,9 +70,22 @@ jobs:
           python3 ../tests/sona/add_test.py .
           git add -A
           nix build -L --accept-flake-config -o used .#fenrir-voice-test > ../log.txt 2>&1 && code=0 || code=$?
-          grep -a -E 'subtest|Linda:|loudness|tried:|password is asked|ExecStart|Error|error:|finished' ../log.txt | cut -c1-600 | tail -120
+          grep -a -E '> (===|PASS|FAIL|Linda:|tried:|a password|[0-9]-.*loudness|ExecStart=|.*parts (failed|passed))' ../log.txt | cut -c1-700 | tail -120
           test $code = 0 || tail -60 ../log.txt | tr -d '\000' | cut -c1-500
           exit $code
+      - name: Keep what was built
+        if: always()
+        run: |
+          rm -rf kept; mkdir kept
+          nix path-info --all --sigs | awk '/[[:space:]]ultimate/ { print $1 }' | grep -v -e '[.]drv$' -e vm-test-run -e '-source$' | sort > built
+          xargs nix-store --query --references < built | sort -u | comm -23 - built > kept/needs
+          xargs nix-store --export < built | zstd -q -T0 > kept/built.zst
+          wc -l built kept/needs; du -sh kept
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: kept
+          key: kept-${{ github.run_id }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
