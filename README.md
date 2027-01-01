@@ -33,11 +33,11 @@ All voices of Speech Dispatcher: on Sona that is OpenEVV, RHVoice and eSpeak NG,
 
 ## If the voice is gone after a restart
 
-Sona started Fenrir with the option `-speech-module openevv`, which puts another synthesizer back at every start, whatever was chosen. The speed, pitch and volume stay, and so does a voice of OpenEVV. Fenrir Voice looks for this option and tells you when it is there. The pull request that offers this program to Sona takes the option out.
+Until January 1, 2027, Sona started Fenrir with the option `-speech-module openevv`, which puts another synthesizer back at every start, whatever was chosen. The speed, pitch and volume stay, and so does a voice of OpenEVV. Fenrir Voice looks for this option and tells you when it is there. An update of Sona takes the option out.
 
 ## Installing it
 
-On Sona, once it is in Sona Manager: Get Software, then search for Fenrir Voice. Or in a terminal: `sona add fenrir-voice`
+On Sona, with an update from after January 1, 2027: Sona Manager, Get Software, then search for Fenrir Voice. Or in a terminal: `sona add fenrir-voice`
 
 On Sona or NixOS, from this page's [releases](https://github.com/joshknnd1982/fenrir-voice/releases), on a 64-bit Intel or AMD computer: download the two files, and in a terminal, in the folder with both files, run these two commands:
 
