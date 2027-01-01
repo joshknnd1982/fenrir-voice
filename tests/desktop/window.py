@@ -84,8 +84,8 @@ quickly("Down", "Esperanto")
 time.sleep(0.5)
 quickly("Up", "English")
 time.sleep(0.5)
-if which == "linda":    # she searches by letters in such lists
-    for letters, language in (("germ", "German"), ("engl", "English")):
+if which == "linda":    # she searches by letters in such lists, among the rows that are in sight
+    for letters, language in (("esto", "Estonian"), ("engl", "English")):
         reader.new()
         desk.write(letters)
         time.sleep(1.5)

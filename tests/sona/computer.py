@@ -88,6 +88,15 @@ def said(since, *words, timeout=20):
         time.sleep(0.5)
 
 
+def quickly(since, began, *words, limit=5):
+    """Linda said this soon: a list with many rows once silenced her for 20 seconds and more, here and not on a faster computer."""
+    while not all(w in spoken(since) for w in words) and time.time() - began < 90:
+        time.sleep(0.2)
+    took = time.time() - began
+    print(f"said after {took:.1f} seconds: {spoken(since)}")
+    assert took < limit, f"Linda said nothing for {took:.0f} seconds"
+
+
 def sent(user, module):
     """Bytes that this synthesizer's module has handed over so far for this user."""
     return sum(map(int, machine.succeed(f"for p in $(pgrep -u {user} -f 'sd_{module}( |$)'); do awk '/^wchar/ {{ print $2 }}' /proc/$p/io; done").split()))
@@ -196,9 +205,13 @@ with part("2 The window opens from the menu entry's command, and Linda reads it"
 
 with part("3 Another synthesizer and voice are chosen and tried"):
     said(key("alt+s", "Home"), "eSpeak NG")
+    began = time.time()
+    quickly(key("alt+l"), began, "Language", "English")
     time.sleep(3)
-    said(key("alt+l"), "English")
-    said(key("alt+v"), "English (America)")
+    began = time.time()
+    quickly(key("alt+v"), began, "Voice", "English (America)")
+    began = time.time()
+    quickly(key("alt+r"), began, "Variant", "No variant")
     before = sent("sona", "espeak-ng")
     key("alt+t")
     time.sleep(6)
@@ -230,8 +243,11 @@ with part("5 It is still there after the computer was off"):
     assert "speech selection unavailable" not in journal, journal
     linda_writes_down()
     for _ in range(3):
+        began = time.time()
         since = open_window()
-        said(since, "Fenrir Voice", "Synthesizer", "eSpeak NG")
+        quickly(since, began, "Fenrir Voice", "Synthesizer", "eSpeak NG", limit=20)
+        began = time.time()
+        quickly(key("alt+l"), began, "Language", "English")
         key("Escape")
         machine.wait_until_fails("pgrep -u sona -f fenrir_voice.py", timeout=20)
 

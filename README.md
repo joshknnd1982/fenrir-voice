@@ -8,7 +8,7 @@ Without it, you change Fenrir's voice in Fenrir's own menu on a text console, or
 
 1. Open Fenrir Voice from the menu, or type `fenrir-voice` in a terminal.
 2. The focus is in the list of synthesizers. Choose one with the arrow keys.
-3. Press Tab for the language, and Tab again for the voice. Press Enter on a voice to hear it.
+3. Press Tab for the language, and Tab again for the voice. Press Enter on a voice to hear it. Voices of eSpeak NG have variants too, one Tab further.
 4. If you like, change the speed, pitch and volume. They go from minus 100 to 100, as in Fenrir's own menu.
 5. Press Alt+U, "Use this voice for Fenrir". Sona may ask for your password.
 
@@ -19,10 +19,11 @@ Fenrir speaks with the new voice at once, without starting again, and keeps it. 
 - Alt+S: synthesizers
 - Alt+L: languages
 - Alt+V: voices
+- Alt+R: variants of the voice, where it has some
 - Alt+E: speed
 - Alt+P: pitch
 - Alt+O: volume
-- Alt+T, or Enter on a voice: test the voice
+- Alt+T, or Enter on a voice or variant: test the voice
 - Alt+U: use the voice for Fenrir
 - Alt+C or Escape: close
 

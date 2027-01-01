@@ -77,7 +77,7 @@ jobs:
           # Not in Nix's sandbox, which would throw away the sound and the logs when something fails. Without a network, as in there.
           mkdir ../used
           sudo unshare --net sh -c 'ip link set lo up; exec sudo -u "$0" env PATH="$1" HOME="$2" "$3" -o "$4"' "$USER" "$PATH" "$HOME" "$PWD/driver/bin/nixos-test-driver" "$PWD/../used" > ../log.txt 2>&1 && code=0 || code=$?
-          grep -a -E '^(machine: )?(===|PASS|FAIL|Linda:|tried:|a password|[0-9]-.*loudness|ExecStart=|.*parts (failed|passed))' ../log.txt | cut -c1-900
+          grep -a -E '^(machine: )?(===|PASS|FAIL|Linda:|said after|tried:|a password|[0-9]-.*loudness|ExecStart=|.*parts (failed|passed))' ../log.txt | cut -c1-900
           test $code = 0 || tail -40 ../log.txt | tr -d '\000' | cut -c1-500
           exit $code
       - name: Keep what was built
