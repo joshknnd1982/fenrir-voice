@@ -1,0 +1,89 @@
+# Builds the package as Sona Linux does: with the same nixpkgs, in Nix's sandbox.
+# Then the window beside Orca and beside Linda, with real key presses.
+name: Nix package
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # The nixpkgs commit in github.com/sona-linux/Sona, flake.lock.
+  NIX_PATH: nixpkgs=https://github.com/NixOS/nixpkgs/archive/d4f25a3e562008648d45bcf2d70bcc7422cad84e.tar.gz
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            sandbox = true
+      - name: Build, with its tests
+        run: |
+          nix-build -E 'with import <nixpkgs> { }; callPackage ./package.nix { }' -o result
+          find -L result -type f
+          head -1 result/share/fenrir-voice/fenrir-voice-helper
+      - name: Export the package and everything it needs
+        run: |
+          mkdir -p dist
+          name=$(basename "$(readlink -f result)" | cut -d- -f2-)
+          nix-store --export $(nix-store -qR ./result) | xz -T0 -6 > "dist/$name-x86_64-linux.nix-closure.xz"
+          readlink -f result > "dist/$name-x86_64-linux.store-path.txt"
+          ls -l dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nix-package
+          path: dist
+          compression-level: 0
+
+  window:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        reader: [orca, linda]
+    env:
+      SONA: github:sona-linux/Sona/9045dad
+    steps:
+      - uses: actions/checkout@v5
+      - uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            extra-substituters = https://sonalinux.com/sona-cache
+            extra-trusted-public-keys = sona-cache-1:WsRLh2UQXZ6KZ7vphtecs3kJhcG93ymTOcyFo9JTdq0=
+      - name: Build
+        run: nix-build -E 'with import <nixpkgs> { }; callPackage ./package.nix { }' -o result
+      - if: matrix.reader == 'linda'
+        run: nix build -L --no-write-lock-file "$SONA#linda" -o linda
+      - name: Fenrir's own settings file, as it is on a Sona computer
+        run: |
+          sudo mkdir -p /etc/fenrirscreenreader/settings
+          curl -fsSL https://raw.githubusercontent.com/sona-linux/fenrir/53699d00324a0c2b21cfb61e51c0fcb0822bea5c/config/settings/settings.toml | sudo tee /etc/fenrirscreenreader/settings/settings.toml > /dev/null
+      - name: Use it
+        timeout-minutes: 20
+        run: |
+          chmod +x tests/desktop/sd_record.py
+          test -e linda && reader="$PWD/linda/bin/linda" || reader=orca
+          nix-shell tests/desktop/shell.nix --run "bash tests/desktop/desktop.sh python tests/desktop/window.py ${{ matrix.reader }} $PWD/result/bin/fenrir-voice $reader"
+
+  # The exported package on a computer that has never seen it, with the commands in the README.
+  install:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: cachix/install-nix-action@v31
+      - uses: actions/download-artifact@v4
+        with:
+          name: nix-package
+      - run: |
+          xz -dc *.nix-closure.xz | sudo "$(command -v nix-store)" --import > /dev/null
+          nix profile add "$(cat *.store-path.txt)"
+          fenrir-voice --version

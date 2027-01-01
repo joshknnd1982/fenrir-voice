@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Fenrir Voice
+GenericName=Voice of the console screen reader
+Comment=Choose the voice that Fenrir speaks with on the text consoles
+Exec=fenrir-voice
+Icon=preferences-desktop-accessibility
+Terminal=false
+Categories=Utility;Accessibility;
+Keywords=fenrir;voice;speech;console;screen reader;synthesizer;
+StartupWMClass=fenrir-voice

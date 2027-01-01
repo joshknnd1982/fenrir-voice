@@ -1,0 +1,65 @@
+# The program on a whole Sona computer, in a virtual machine: the real Fenrir
+# and the real Linda, keys, sound, and a restart (tests/sona/computer.py).
+# Started by hand: gh workflow run sona.yml -f repository=... -f ref=...
+# The copy of Sona must have Fenrir Voice in team-software/catalog.json.
+name: On a whole Sona
+
+on:
+  workflow_dispatch:
+    inputs:
+      repository:
+        description: The copy of Sona
+        default: sona-linux/Sona
+      ref:
+        description: Its branch or commit
+        default: main
+
+permissions:
+  contents: read
+
+jobs:
+  computer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ inputs.repository }}
+          ref: ${{ inputs.ref }}
+          path: sona
+      - name: Make room, and let virtual machines run at full speed
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache /usr/share/swift
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+      - uses: cachix/install-nix-action@v31
+        with:
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+          extra_nix_config: |
+            system-features = nixos-test benchmark big-parallel kvm
+            extra-substituters = https://sonalinux.com/sona-cache
+            extra-trusted-public-keys = sona-cache-1:WsRLh2UQXZ6KZ7vphtecs3kJhcG93ymTOcyFo9JTdq0=
+      - name: The program as Sona builds it, and a whole computer with it
+        working-directory: sona
+        run: |
+          nix build -L --accept-flake-config .#lib.teamPrograms.fenrir-voice -o program
+          ls program/bin
+          nix eval --raw --accept-flake-config .#lib.systemWithPrograms --apply 'f: (f [ "fenrir-voice" ]).config.system.build.toplevel.drvPath'; echo
+      - name: Use it
+        working-directory: sona
+        shell: bash
+        run: |
+          python3 ../tests/sona/add_test.py .
+          git add -A
+          nix build -L --accept-flake-config -o used .#fenrir-voice-test > ../log.txt 2>&1 && code=0 || code=$?
+          grep -a -E 'subtest|Linda:|loudness|tried:|password is asked|ExecStart|Error|error:|finished' ../log.txt | cut -c1-600 | tail -120
+          test $code = 0 || tail -60 ../log.txt | tr -d '\000' | cut -c1-500
+          exit $code
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: used
+          path: |
+            log.txt
+            sona/used/
